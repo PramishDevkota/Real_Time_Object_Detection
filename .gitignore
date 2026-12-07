@@ -1,3 +1,29 @@
+# Python & Virtual Environments
+venv/
 .venv/
+env/
 __pycache__/
+*.py[cod]
+*.egg-info/
+
+# Model weights
 *.pt
+*.safetensors
+
+# Temporary captured & annotated images
+current_frame.jpg
+captured.jpg
+detected.jpg
+*.jpg
+*.jpeg
+*.png
+
+# Environment variables & Secrets
+.env
+.env.*
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
