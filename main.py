@@ -1,39 +1,65 @@
-from fastapi import FastAPI, UploadFile, File
-from ultralytics import YOLO
-from PIL import Image
-import io
 
-app = FastAPI()
+import requests
+import cv2
 
-model = YOLO("yolo11n.pt")
+from fastapi import FastAPI, HTTPException
+
+from vision_utils import (
+    PHONE_URL,
+    detect_objects,
+    describe_image
+)
+
+app = FastAPI(title="AI Visual Assistant")
 
 
-@app.post("/predict")
-async def predict(file: UploadFile = File(...)):
+@app.get("/")
+def home():
+    return {"message": "AI Visual Assistant is running"}
 
-    image_data = await file.read()
 
-    image = Image.open(io.BytesIO(image_data))
+@app.post("/capture")
+def capture_image():
 
-    results = model(image, conf=0.5)
+    try:
+        # Get an image from the phone
+        response = requests.get(
+            PHONE_URL + "/shot.jpg",
+            timeout=10
+        )
 
-    detections = []
+        response.raise_for_status()
 
-    for result in results:
-        for box in result.boxes:
+        # Save the image
+        with open("captured.jpg", "wb") as file:
+            file.write(response.content)
 
-            class_id = int(box.cls[0])
-           
-   
-            confidence = float(box.conf[0])
-            
-            coordinates = box.xyxy[0].tolist()
-           
+        # Read the image
+        image = cv2.imread("captured.jpg")
 
-            detections.append({
-                "class": model.names[class_id],
-                "confidence": confidence,
-                "box": coordinates
-            })
+        if image is None:
+            raise Exception("Invalid image received")
 
-    return {"detections": detections}
+        # Detect objects
+        detections, annotated_image = detect_objects(image)
+
+        # Save the image with bounding boxes
+        cv2.imwrite("detected.jpg", annotated_image)
+
+        # Generate scene description
+        description = describe_image(
+            "captured.jpg",
+            detections
+        )
+
+        return {
+            "detections": detections,
+            "description": description,
+            "annotated_image": "detected.jpg"
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=str(error)
+        )
