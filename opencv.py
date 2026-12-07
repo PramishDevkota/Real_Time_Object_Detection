@@ -1,49 +1,56 @@
+
 import cv2
-from ultralytics import YOLO
 
+from vision_utils import (
+    PHONE_URL,
+    detect_objects,
+    describe_image
+)
 
-PHONE_URL = "http://192.168.1.244:8080/video"
+# Connect to the phone's video stream
+camera = cv2.VideoCapture(PHONE_URL + "/video")
 
-model = YOLO("yolo26n.pt")
+if not camera.isOpened():
+    raise Exception("Could not connect to phone camera")
 
+print("Camera started")
+print("Press Q to quit")
+print("Press D to describe the current frame")
 
-def open_camera():
-    cap = cv2.VideoCapture(PHONE_URL)
+while True:
 
-    if not cap.isOpened():
-        print("Could not connect to phone camera")
-        return None
+    # Read one frame from the video
+    success, frame = camera.read()
 
-    print("Phone camera connected")
-    return cap
+    if not success:
+        print("Could not read video frame")
+        break
 
+    # Run YOLO detection
+    detections, annotated_frame = detect_objects(frame)
 
-def close_camera(cap):
-    cap.release()
-    cv2.destroyAllWindows()
-    print("Camera closed")
+    # Display the detection result
+    cv2.imshow("Live Object Detection", annotated_frame)
 
+    key = cv2.waitKey(1) & 0xFF
 
-def detect_objects(cap):
-    while True:
-        ret, frame = cap.read()
+    # Generate a description of the current frame
+    if key == ord("d"):
 
-        if not ret:
-            print("Could not read frame")
-            break
+        cv2.imwrite("current_frame.jpg", frame)
 
-        results = model(frame, conf=0.5)
+        description = describe_image(
+            "current_frame.jpg",
+            detections
+        )
 
-        annotated_frame = results[0].plot()
+        print("\nScene Description:")
+        print(description)
 
-        cv2.imshow("YOLO Object Detection", annotated_frame)
+    # Close the camera
+    if key == ord("q"):
+        break
 
-        if cv2.waitKey(1) & 0xFF == ord("q"):
-            break
-
-
-cap = open_camera()
-
-if cap is not None:
-    detect_objects(cap)
-    close_camera(cap)
+# Release camera resources
+camera.release()
+cv2.destroyAllWindows()
